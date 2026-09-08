@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<title>下週行程規劃表</title>
+<style>
+  :root{
+    --paper:#EFEDE4;
+    --ink:#26291F;
+    --line:#C9C4B2;
+    --free:#DCE7D6;
+    --free-ink:#3C5A3C;
+    --work:#E4DED0;
+    --work-ink:#6B6352;
+    --second:#E8D5C8;
+    --second-ink:#8A5A3A;
+    --class:#D8DEE8;
+    --class-ink:#4A5A73;
+    --accent:#4A5A3C;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    padding:32px 24px 64px;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  }
+  .wrap{max-width:1180px;margin:0 auto;}
+  header{margin-bottom:24px;}
+  h1{
+    font-size:26px;
+    margin:0 0 4px;
+    letter-spacing:.02em;
+    font-weight:700;
+  }
+  .sub{
+    font-size:13px;
+    color:#6b6b5e;
+    margin:0;
+  }
+  .toolbar{
+    display:flex;
+    gap:10px;
+    margin:18px 0 20px;
+    flex-wrap:wrap;
+    align-items:center;
+  }
+  button{
+    font-family:inherit;
+    font-size:13px;
+    border:1px solid var(--line);
+    background:#fff;
+    color:var(--ink);
+    padding:8px 14px;
+    border-radius:3px;
+    cursor:pointer;
+  }
+  button:hover{background:#f8f7f2;}
+  button.primary{
+    background:var(--accent);
+    color:#fff;
+    border-color:var(--accent);
+  }
+  button.primary:hover{background:#3c4a30;}
+  .legend{
+    display:flex;
+    gap:16px;
+    font-size:12px;
+    color:#555;
+    flex-wrap:wrap;
+    margin-left:auto;
+  }
+  .legend span{display:inline-flex;align-items:center;gap:6px;}
+  .swatch{width:12px;height:12px;border-radius:2px;display:inline-block;}
+  table{
+    width:100%;
+    border-collapse:collapse;
+    background:#fff;
+    table-layout:fixed;
+    box-shadow:0 1px 0 var(--line);
+  }
+  th, td{
+    border:1px solid var(--line);
+    padding:0;
+    vertical-align:top;
+  }
+  th{
+    background:var(--ink);
+    color:#F5F3EA;
+    font-size:13px;
+    font-weight:600;
+    padding:10px 6px;
+    letter-spacing:.03em;
+  }
+  th.time-col, td.time-col{
+    width:96px;
+    background:#F7F5EE;
+    font-size:11.5px;
+    color:#6b6b5e;
+    text-align:center;
+    padding:10px 4px;
+    font-variant-numeric:tabular-nums;
+    letter-spacing:.02em;
+  }
+  td.cell{
+    min-width:110px;
+    background:#fff;
+    position:relative;
+  }
+  .cell-inner{
+    width:100%;
+    min-height:40px;
+    padding:2px 8px 10px;
+    font-size:12.5px;
+    line-height:1.4;
+    outline:none;
+    cursor:text;
+    word-break:break-word;
+    background:transparent;
+    color:inherit;
+  }
+  .cell-inner:focus{
+    box-shadow:inset 0 0 0 2px var(--accent);
+  }
+  td.cell.state-free{background:var(--free);color:var(--free-ink);}
+  td.cell.state-work{background:var(--work);color:var(--work-ink);}
+  td.cell.state-second{background:var(--second);color:var(--second-ink);}
+  td.cell.state-class{background:var(--class);color:var(--class-ink);}
+  td.cell.state-plain{background:#fff;color:var(--ink);}
+  .tag-row{
+    display:flex;
+    gap:4px;
+    padding:6px 6px 4px;
+  }
+  .tag-btn{
+    width:14px;height:14px;
+    border-radius:50%;
+    border:1px solid rgba(0,0,0,.15);
+    cursor:pointer;
+    padding:0;
+  }
+  .done-btn{
+    position:absolute;
+    bottom:6px;
+    right:6px;
+    width:18px;
+    height:18px;
+    border-radius:50%;
+    border:1.5px solid #9a9684;
+    background:#fff;
+    cursor:pointer;
+    padding:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    line-height:0;
+    transition:transform .15s ease;
+  }
+  .done-btn:hover{transform:scale(1.12);}
+  .done-btn svg{width:11px;height:11px;opacity:0;transition:opacity .12s ease;}
+  td.cell.is-done .done-btn{
+    background:#4C8C5B;
+    border-color:#4C8C5B;
+  }
+  td.cell.is-done .done-btn svg{opacity:1;stroke:#fff;}
+  td.cell.is-done .cell-inner{
+    text-decoration:line-through;
+    text-decoration-color:rgba(0,0,0,.35);
+    opacity:.6;
+  }
+  .check-overlay{
+    position:absolute;
+    inset:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    pointer-events:none;
+    opacity:0;
+    z-index:5;
+  }
+  .check-overlay.play{
+    animation:popCheck .65s ease forwards;
+  }
+  .check-overlay svg{width:34px;height:34px;}
+  @keyframes popCheck{
+    0%{opacity:0;transform:scale(.2);}
+    35%{opacity:1;transform:scale(1.25);}
+    55%{opacity:1;transform:scale(.95);}
+    100%{opacity:0;transform:scale(1.4);}
+  }
+  .notes{
+    margin-top:28px;
+    background:#fff;
+    border:1px solid var(--line);
+    padding:16px 18px;
+  }
+  .notes h2{
+    font-size:14px;
+    margin:0 0 10px;
+    color:var(--accent);
+  }
+  .notes-area{
+    min-height:70px;
+    outline:none;
+    font-size:13px;
+    line-height:1.7;
+  }
+  @media print{
+    .toolbar{display:none;}
+    body{padding:0;background:#fff;}
+    .notes{border:none;}
+  }
+  @media (max-width: 720px){
+    th, td.time-col{font-size:11px;}
+    .cell-inner{font-size:11.5px;padding:6px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>下週行程規劃表</h1>
+    <p class="sub">點文字直接編輯內容；點格子左上角小圓點可切換顏色標記（自由 / 上班 / 第二份班 / 上課）；右上角圓圈按一下完成，會有音效跟綠色打勾動畫</p>
+  </header>
+
+  <div class="toolbar">
+    <button class="primary" id="resetBtn">重置為預設行程</button>
+    <button id="clearBtn">清空所有內容</button>
+    <button id="printBtn">列印 / 存成 PDF</button>
+    <div class="legend">
+      <span><i class="swatch" style="background:var(--free)"></i>自由時間</span>
+      <span><i class="swatch" style="background:var(--work)"></i>上班/上課(正職)</span>
+      <span><i class="swatch" style="background:var(--second)"></i>第二份班</span>
+      <span><i class="swatch" style="background:var(--class)"></i>固定課程</span>
+      <span><i class="swatch" style="background:#fff;border:1px solid var(--line)"></i>一般</span>
+    </div>
+  </div>
+
+  <table id="planner">
+    <thead>
+      <tr>
+        <th class="time-col">時間</th>
+        <th>一</th><th>二</th><th>三</th><th>四</th><th>五</th><th>六</th><th>日</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+
+  <div class="notes">
+    <h2>這週想特別留意 / 提醒自己的事</h2>
+    <div class="notes-area" contenteditable="true" id="notesArea"></div>
+  </div>
+</div>
+
+<script>
+const STATES = ["plain","free","work","second","class"];
+const STATE_LABEL = {plain:"一般",free:"自由",work:"上班/上課",second:"第二份班",class:"固定課程"};
+
+// 時間列 + 預設內容（依照先前討論的理想行程 + 已知班表）
+// 每個儲存格： [文字, 狀態]
+const rows = [
+  { time:"06:30–07:00", label:"早餐", cells:{
+    一:["早餐","plain"], 二:["早餐","plain"], 三:["早餐","plain"], 四:["早餐","plain"],
+    五:["早餐","plain"], 六:["早餐","plain"], 日:["早餐","plain"]
+  }},
+  { time:"07:00–08:00", label:"健身", cells:{
+    一:["健身","plain"], 二:["健身","plain"], 三:["健身","plain"], 四:["健身","plain"],
+    五:["健身","plain"], 六:["健身(依課表調整)","plain"], 日:["健身","plain"]
+  }},
+  { time:"08:00–08:30", label:"冥想", cells:{
+    一:["冥想","plain"], 二:["冥想","plain"], 三:["冥想","plain"], 四:["冥想","plain"],
+    五:["冥想","plain"], 六:["冥想","plain"], 日:["冥想","plain"]
+  }},
+  { time:"08:30–11:00", label:"上午", cells:{
+    一:["上班","work"], 二:["上班","work"], 三:["上班","work"], 四:["上班","work"],
+    五:["上班","work"], 六:["上課","class"], 日:["自由創作","free"]
+  }},
+  { time:"11:00–12:00", label:"", cells:{
+    一:["上班","work"], 二:["上班","work"], 三:["上班","work"], 四:["上班","work"],
+    五:["上班","work"], 六:["上課","class"], 日:["日文課","class"]
+  }},
+  { time:"12:00–13:00", label:"午餐", excludeCheck:true, cells:{
+    一:["午餐(上班中)","work"], 二:["午餐(上班中)","work"], 三:["午餐(上班中)","work"], 四:["午餐(上班中)","work"],
+    五:["午餐(上班中)","work"], 六:["午餐(上課中)","class"], 日:["午餐","plain"]
+  }},
+  { time:"13:00–13:30", label:"午休", cells:{
+    一:["午休","plain"], 二:["午休","plain"], 三:["午休","plain"], 四:["午休","plain"],
+    五:["午休","plain"], 六:["午休","plain"], 日:["午休","plain"]
+  }},
+  { time:"13:30–18:00", label:"下午", cells:{
+    一:["上班","work"], 二:["上班","work"], 三:["上班","work"], 四:["上班","work"],
+    五:["上班","work"], 六:["上課(依課表)","class"], 日:["自由時間","free"]
+  }},
+  { time:"18:00–18:10", label:"弄晚餐", excludeCheck:true, cells:{
+    一:["弄晚餐","plain"], 二:["弄晚餐","plain"], 三:["弄晚餐","plain"], 四:["弄晚餐","plain"],
+    五:["弄晚餐","plain"], 六:["弄晚餐","plain"], 日:["弄晚餐","plain"]
+  }},
+  { time:"18:10–23:00", label:"晚上", cells:{
+    一:["第二份班","second"], 二:["自由時間","free"], 三:["第二份班","second"], 四:["自由時間","free"],
+    五:["第二份班","second"], 六:["自由時間","free"], 日:["第二份班","second"]
+  }},
+  { time:"23:00–23:30", label:"洗澡", excludeCheck:true, cells:{
+    一:["洗澡","plain"], 二:["洗澡","plain"], 三:["洗澡","plain"], 四:["洗澡","plain"],
+    五:["洗澡","plain"], 六:["洗澡","plain"], 日:["洗澡","plain"]
+  }},
+  { time:"23:30–24:00", label:"睡前", cells:{
+    一:["日記+英文APP","plain"], 二:["日記+英文APP","plain"], 三:["日記+英文APP","plain"], 四:["日記+英文APP","plain"],
+    五:["日記+英文APP","plain"], 六:["日記+英文APP","plain"], 日:["日記+英文APP","plain"]
+  }}
+];
+
+const days = ["一","二","三","四","五","六","日"];
+const tbody = document.getElementById("tbody");
+
+function isEligibleForCheck(row, state){
+  if (row.excludeCheck) return false;
+  if (state === "work" || state === "class") return false;
+  return true;
+}
+
+function playDingSound(){
+  try{
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const now = ctx.currentTime;
+    [[880,0],[1318.5,0.09]].forEach(([freq, delay]) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0, now + delay);
+      gain.gain.linearRampToValueAtTime(0.25, now + delay + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + delay);
+      osc.stop(now + delay + 0.4);
+    });
+  }catch(e){ /* audio not available, ignore */ }
+}
+
+const CHECK_SVG_SMALL = '<svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5L9.5 18L20 6" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CHECK_SVG_BIG = '<svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5L9.5 18L20 6" stroke="#4C8C5B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function updateDoneButtonVisibility(td, row, state){
+  const btn = td.querySelector(".done-btn");
+  const eligible = isEligibleForCheck(row, state);
+  if (!btn) return;
+  btn.style.display = eligible ? "flex" : "none";
+  if (!eligible){
+    td.classList.remove("is-done");
+  }
+}
+
+function buildTable(){
+  tbody.innerHTML = "";
+  rows.forEach((row, rIdx) => {
+    const tr = document.createElement("tr");
+    const th = document.createElement("td");
+    th.className = "time-col";
+    th.textContent = row.time;
+    tr.appendChild(th);
+
+    days.forEach(day => {
+      const [text, state] = row.cells[day];
+      const td = document.createElement("td");
+      td.className = "cell state-" + state;
+      td.dataset.row = rIdx;
+      td.dataset.day = day;
+
+      const tagRow = document.createElement("div");
+      tagRow.className = "tag-row";
+      STATES.forEach(s => {
+        const dot = document.createElement("button");
+        dot.className = "tag-btn";
+        dot.title = STATE_LABEL[s];
+        dot.style.background = s === "plain" ? "#fff" :
+          s === "free" ? "var(--free)" :
+          s === "work" ? "var(--work)" :
+          s === "second" ? "var(--second)" : "var(--class)";
+        dot.addEventListener("click", () => {
+          td.className = "cell state-" + s;
+          updateDoneButtonVisibility(td, row, s);
+        });
+        tagRow.appendChild(dot);
+      });
+
+      const inner = document.createElement("div");
+      inner.className = "cell-inner";
+      inner.contentEditable = "true";
+      inner.textContent = text;
+
+      const doneBtn = document.createElement("button");
+      doneBtn.className = "done-btn";
+      doneBtn.innerHTML = CHECK_SVG_SMALL;
+      doneBtn.title = "標記完成";
+      doneBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const nowDone = td.classList.toggle("is-done");
+        if (nowDone){
+          playDingSound();
+          overlay.classList.remove("play");
+          void overlay.offsetWidth; // restart animation
+          overlay.classList.add("play");
+        }
+      });
+
+      const overlay = document.createElement("div");
+      overlay.className = "check-overlay";
+      overlay.innerHTML = CHECK_SVG_BIG;
+      overlay.addEventListener("animationend", () => overlay.classList.remove("play"));
+
+      td.appendChild(tagRow);
+      td.appendChild(inner);
+      td.appendChild(doneBtn);
+      td.appendChild(overlay);
+      tr.appendChild(td);
+
+      updateDoneButtonVisibility(td, row, state);
+    });
+    tbody.appendChild(tr);
+  });
+}
+
+document.getElementById("resetBtn").addEventListener("click", buildTable);
+document.getElementById("clearBtn").addEventListener("click", () => {
+  document.querySelectorAll(".cell-inner").forEach(el => el.textContent = "");
+  document.querySelectorAll("td.cell").forEach(el => el.className = "cell state-plain");
+  document.querySelectorAll("td.cell").forEach(el => {
+    const rIdx = parseInt(el.dataset.row, 10);
+    updateDoneButtonVisibility(el, rows[rIdx], "plain");
+  });
+  document.getElementById("notesArea").textContent = "";
+});
+document.getElementById("printBtn").addEventListener("click", () => window.print());
+
+buildTable();
+</script>
+</body>
+</html>
