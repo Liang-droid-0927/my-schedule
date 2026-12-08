@@ -1,0 +1,11 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /ledgers/{id} {
+      // 任何人（不用登入）都能看
+      allow read: if true;
+      // 只有帳本主人能改：把下面的 Gmail 換成你自己的
+      allow write: if request.auth != null && request.auth.token.email == "你的Gmail@gmail.com";
+    }
+  }
+}

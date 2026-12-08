@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>便當帳本</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 親切、俐落的小帳本，像便當店的點餐單
+   IDEA: 每位同事是一張「預付卡」，餘額像儲值卡一樣一格一格扣
+   PICTURE: 頂部大字顯示「我手上的錢 / 別人欠我」，下方是每人的預付卡
+   COLOUR and TYPE: 米白飯色底 + 醬燒紅主色 + 海苔綠點綴；Noto Sans TC
+   LAYOUT: 單欄，手機優先，最大 640px */
+:root{color-scheme:light dark;
+--bg:light-dark(#faf7f0,#17150f);--card:light-dark(#ffffff,#221f18);--ink:light-dark(#1d1a14,#f2ede2);
+--mute:light-dark(#6f685a,#a9a190);--line:light-dark(#e8e1d1,#363126);
+--red:light-dark(#b8321f,#ff7a5c);--green:light-dark(#2f6b3a,#7fcf8d);--soft:light-dark(#f2ebdc,#2b271e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+.wrap{max-width:640px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:32px;line-height:1.05;margin:4px 0 16px;font-weight:900}
+h2{font-size:20px;margin:0}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.grn{background:var(--green);border-color:var(--green);color:#fff;font-weight:700}
+.ghost{background:transparent;border-color:transparent;color:var(--mute)}
+input{min-height:48px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--card);width:100%}
+.sum{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:22px}
+.sum div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.sum b{display:block;font-size:clamp(24px,7vw,34px);font-weight:900;white-space:nowrap}
+.sum small,.lbl{color:var(--mute);font-size:13px}
+.people{display:grid;gap:12px}
+.p{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;cursor:pointer;width:100%;text-align:start;min-height:0}
+.av{width:46px;height:46px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-weight:900;font-size:20px;flex:none}
+.p .nm{flex:1;font-weight:700;font-size:18px}
+.p .nm small{display:block;font-weight:400}
+.bal{font-size:24px;font-weight:900;white-space:nowrap;text-align:end}
+.bal small{display:block;font-size:12px;font-weight:500}
+.pos{color:var(--green)}.neg{color:var(--red)}.low{color:#c98a12}
+.bar{height:6px;border-radius:3px;background:var(--soft);margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--green)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.add{margin-top:14px;display:flex;gap:8px}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.big{font-size:clamp(40px,12vw,60px);font-weight:900;line-height:1.1;white-space:nowrap}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:16px 0}
+.form{display:grid;gap:10px}
+.two{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{min-height:40px;border-radius:20px;background:var(--soft);border-color:transparent}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--soft);padding:4px;border-radius:14px}
+.tabs button{border:0;background:transparent}
+.tabs button.on{background:var(--card);font-weight:700;box-shadow:0 1px 3px #0002}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+li .t{flex:1}li .t small{display:block;color:var(--mute);font-size:13px}
+li .a{font-weight:700;white-space:nowrap}
+li button{min-height:36px;padding:0 10px;font-size:14px}
+.empty{color:var(--mute);text-align:center;padding:24px 8px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:14px;display:none;align-items:center;gap:12px;z-index:9;max-width:92vw}
+.toast button{min-height:36px;white-space:nowrap;flex:none;background:transparent;color:inherit;border-color:currentColor}
+.note{font-size:13px;color:var(--mute);margin-top:28px}
+.dlg{position:fixed;inset:0;background:#0007;display:none;place-items:center;padding:16px;z-index:8}
+.dlg>div{background:var(--card);border-radius:18px;padding:18px;width:min(420px,100%);display:grid;gap:12px}
+.banner{background:var(--soft);border-radius:14px;padding:10px 14px;margin:0 0 16px;font-size:14px}
+.hd{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.hd button{min-height:40px;font-size:14px;white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){.big,.bal{transition:color .3s}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><h1>便當帳本</h1><p class="lbl">載入中…</p></div>
+<div class="toast" id="toast"><span id="tmsg"></span><button id="undo">復原</button></div>
+<div class="dlg" id="dlg"><div><h2 id="dtitle"></h2><p id="dtext" style="margin:0"></p><input id="dinput"><div class="row" style="justify-content:flex-end"><button id="dno">取消</button><button class="pri" id="dok">確定</button></div></div></div>
+<script type="module">
+// ===== Firebase 設定：把 Firebase 主控台「專案設定 → 你的應用程式」裡的 firebaseConfig 貼在這裡 =====
+const firebaseConfig = {
+  apiKey: "",
+  authDomain: "",
+  projectId: "",
+  appId: ""
+};
+// =====================================================================================
+
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
+import {getFirestore,doc,onSnapshot,setDoc} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>(n<0?'-$':'$')+Math.abs(n).toLocaleString();
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmtDate=s=>{const[y,m,d]=s.split('-');return `${+m}月${+d}日`};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const valid=v=>v&&Array.isArray(v.people)&&Array.isArray(v.records);
+
+// mode: setup | loading | view | edit | error
+let S={people:[],records:[]},owner=null,exists=false,view={pid:null,tab:'meal'},prev=null,mode='loading',me=null,saving=false,pending=false;
+const canEdit=()=>mode==='edit';
+let ref=null;
+
+function persist(){
+  if(!canEdit()||!ref)return;
+  if(saving){pending=true;return}
+  saving=true;
+  setDoc(ref,{json:JSON.stringify(S),owner:me.uid,at:Date.now()})
+    .then(()=>{exists=true;owner=me.uid})
+    .catch(e=>{toast(e&&e.code==='permission-denied'?'你沒有編輯權限':'儲存失敗，請檢查網路',false);if(e&&e.code==='permission-denied'){mode='view';render()}})
+    .finally(()=>{saving=false;if(pending){pending=false;persist()}});
+}
+function change(fn,msg){if(!canEdit())return;prev=JSON.stringify(S);fn();persist();render();if(msg)toast(msg)}
+function toast(m,undo=true){$('#tmsg').textContent=m;$('#undo').style.display=undo&&canEdit()?'':'none';const t=$('#toast');t.style.display='flex';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',5000)}
+$('#undo').onclick=()=>{if(prev&&canEdit()){S=JSON.parse(prev);prev=null;persist();render()}$('#toast').style.display='none'};
+
+function ask(title,text,val,ok,okLabel){
+  $('#dtitle').textContent=title;$('#dtext').textContent=text||'';$('#dok').textContent=okLabel||'確定';
+  const i=$('#dinput');i.style.display=val===null?'none':'block';i.value=val||'';
+  $('#dlg').style.display='grid';if(val!==null)setTimeout(()=>i.focus(),50);
+  $('#dok').onclick=()=>{$('#dlg').style.display='none';ok(i.value.trim())};
+}
+$('#dno').onclick=()=>$('#dlg').style.display='none';
+$('#dinput').onkeydown=e=>{if(e.key==='Enter')$('#dok').click()};
+
+const bal=pid=>S.records.filter(r=>r.pid===pid).reduce((a,r)=>a+(r.type==='topup'?r.amount:-r.amount),0);
+const lastTop=pid=>{const t=S.records.filter(r=>r.pid===pid&&r.type==='topup').sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts)[0];return t?t.amount:0};
+const cls=(b,pid)=>b<0?'neg':(b<Math.max(250,lastTop(pid)*0.15)?'low':'pos');
+const status=(b,pid)=>b<0?'欠 '+money(-b):(cls(b,pid)==='low'?'快用完了':'剩餘');
+
+function home(){
+  const bs=S.people.map(p=>bal(p.id));
+  const hold=bs.filter(b=>b>0).reduce((a,b)=>a+b,0),owe=bs.filter(b=>b<0).reduce((a,b)=>a-b,0);
+  const ed=canEdit();
+  return `<div class="hd"><h1>便當帳本</h1>${ed?'<button id="invite">👥 邀請同事檢視</button>':''}</div>
+  ${ed?'':'<div class="banner">👀 唯讀檢視：只有帳本主人能修改，資料會自動更新。</div>'}
+  <div class="sum"><div><small>預付餘額合計</small><b class="pos">${money(hold)}</b></div>
+  <div><small>欠款合計</small><b class="${owe?'neg':''}">${money(owe)}</b></div></div>
+  <div class="people">${S.people.length?S.people.map((p,i)=>{const b=bs[i],lt=lastTop(p.id),pct=lt&&b>0?Math.min(100,b/lt*100):0;
+    return `<button class="p" data-open="${esc(p.id)}"><span class="av">${esc(p.name.slice(0,1))}</span>
+    <span class="nm">${esc(p.name)}<small class="lbl">${S.records.filter(r=>r.pid===p.id&&r.type==='meal').length} 次便當</small>
+    <span class="bar"><i style="width:${pct}%"></i></span></span>
+    <span class="bal ${cls(b,p.id)}">${money(b)}<small>${status(b,p.id)}</small></span></button>`}).join('')
+    :`<div class="empty">${ed?'還沒有資料：可以按下面「匯入舊資料」，或直接新增同事':'帳本裡還沒有資料'}</div>`}</div>
+  ${ed?'<form class="add" id="addp"><input id="pname" placeholder="新增同事名字，例如：誠哥" maxlength="20"><button class="pri">新增</button></form>':''}
+  <p class="note">綠色＝還有錢、橘色＝快用完、紅色＝欠錢。</p>
+  <div class="row" style="margin-top:8px">${ed
+    ?'<button class="ghost" id="imp">匯入舊資料</button><button class="ghost" id="logout">登出</button>'
+    :'<button class="ghost" id="login">帳本主人登入</button>'}</div>`;
+}
+
+function person(){
+  const p=S.people.find(x=>x.id===view.pid);if(!p){view.pid=null;return home()}
+  const b=bal(p.id),rs=S.records.filter(r=>r.pid===p.id).sort((a,c)=>c.date.localeCompare(a.date)||c.ts-a.ts);
+  const items=[...new Set(S.records.filter(r=>r.type==='meal').sort((a,c)=>c.ts-a.ts).map(r=>r.item))].slice(0,6);
+  const meal=view.tab==='meal',ed=canEdit();
+  return `<div class="top"><button class="ghost" id="back">‹ 返回</button><span style="flex:1"></span>
+  ${ed?'<button class="ghost" id="ren">改名</button><button class="ghost" id="delp">刪除</button>':''}</div>
+  <h1>${esc(p.name)}</h1>
+  <div class="lbl">${status(b,p.id)}</div><div class="big ${cls(b,p.id)}">${money(b)}</div>
+  ${ed?`<div class="panel"><div class="tabs"><button data-tab="meal" class="${meal?'on':''}">扣便當</button><button data-tab="topup" class="${meal?'':'on'}">收錢加值</button></div>
+  <form class="form" id="rec" style="margin-top:12px">
+   ${meal?`<label class="lbl" for="item">今天吃什麼</label><input id="item" placeholder="例如：雞腿便當" maxlength="40" list="il">
+   <datalist id="il">${items.map(i=>`<option value="${esc(i)}">`).join('')}</datalist>
+   ${items.length?`<div class="chips">${items.map(i=>`<button type="button" data-item="${esc(i)}">${esc(i)}</button>`).join('')}</div>`:''}`
+   :`<label class="lbl" for="item">備註</label><input id="item" placeholder="加值" maxlength="40">`}
+   <div class="two"><div><label class="lbl" for="amt">金額</label><input id="amt" type="number" inputmode="numeric" min="1" placeholder="${meal?120:2000}" required></div>
+   <div><label class="lbl" for="dt">日期</label><input id="dt" type="date" value="${today()}" required></div></div>
+   <div class="chips">${(meal?[110,115,120,125,130]:[1000,2000,3000]).map(a=>`<button type="button" data-amt="${a}">$${a}</button>`).join('')}</div>
+   <button class="${meal?'pri':'grn'}" style="min-height:52px">${meal?'扣款':'加值'}</button>
+  </form></div>`:'<div style="height:16px"></div>'}
+  <h2>紀錄</h2>
+  <ul>${rs.length?rs.map(r=>`<li><span class="t">${esc(r.item||(r.type==='topup'?'加值':'便當'))}<small>${fmtDate(r.date)}　${r.date.slice(0,4)}</small></span>
+   <span class="a ${r.type==='topup'?'pos':''}">${r.type==='topup'?'+':'-'}$${Number(r.amount).toLocaleString()}</span>
+   ${ed?`<button class="ghost" data-del="${esc(r.id)}" aria-label="刪除這筆">✕</button>`:''}</li>`).join('')
+   :'<li class="empty" style="display:block">還沒有紀錄</li>'}</ul>`;
+}
+
+function render(){
+  if(mode==='setup'){$('#app').innerHTML='<h1>便當帳本</h1><div class="banner">還沒設定 Firebase：請把 firebaseConfig 貼到這個檔案最上面。</div>';return}
+  if(mode==='loading'){$('#app').innerHTML='<h1>便當帳本</h1><p class="lbl">載入中…</p>';return}
+  if(mode==='error'){$('#app').innerHTML='<h1>便當帳本</h1><div class="banner">讀不到帳本資料，請稍後重新整理。</div>';return}
+  $('#app').innerHTML=view.pid?person():home();
+}
+
+document.addEventListener('submit',e=>{
+  e.preventDefault();
+  if(e.target.id==='addp'){const n=$('#pname').value.trim();if(!n)return;
+    change(()=>S.people.push({id:uid(),name:n}),'已新增 '+n);}
+  if(e.target.id==='rec'){const a=Math.round(+$('#amt').value);if(!(a>0))return;
+    const type=view.tab,item=$('#item').value.trim()||(type==='topup'?'加值':'便當');
+    change(()=>S.records.push({id:uid(),pid:view.pid,type,item,amount:a,date:$('#dt').value||today(),ts:Date.now()}),
+      (type==='topup'?'已加值 $':'已扣 $')+a+'，剩 '+money(bal(view.pid)+(type==='topup'?a:-a)));}
+});
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button,[data-open]');if(!t)return;
+  if(t.dataset.open){view={pid:t.dataset.open,tab:'meal'};render();scrollTo(0,0)}
+  else if(t.id==='back'){view.pid=null;render()}
+  else if(t.id==='login'){signInWithPopup(getAuth(),new GoogleAuthProvider()).catch(()=>toast('登入失敗，請用 Chrome 或 Safari 開這個網頁',false))}
+  else if(t.id==='logout'){signOut(getAuth())}
+  else if(t.id==='invite'){
+    const link=location.origin+location.pathname;
+    ask('邀請同事檢視','把這個連結用 LINE 傳給同事，不用登入就能看，但不能修改。',link,()=>{
+      const share=()=>navigator.share?navigator.share({title:'便當帳本',url:link}).catch(()=>{}):toast('請長按連結手動複製',false);
+      if(navigator.clipboard)navigator.clipboard.writeText(link).then(()=>toast('已複製連結，貼給同事就好',false),share);else share();
+    },'複製連結')}
+  else if(t.id==='imp'){
+    ask('匯入舊資料','在 Claude 的便當帳本按「匯出資料」，再把複製的內容貼到這裡。會取代目前網頁版的資料（可按「復原」）。','',v=>{
+      let d=null;try{d=JSON.parse(v)}catch(e){}
+      if(!valid(d))return toast('格式不對，請重新複製再貼上',false);
+      change(()=>{S=d},'已匯入 '+d.people.length+' 位同事、'+d.records.length+' 筆紀錄');
+    },'匯入')}
+  else if(t.dataset.tab){view.tab=t.dataset.tab;render()}
+  else if(t.dataset.amt){$('#amt').value=t.dataset.amt}
+  else if(t.dataset.item){$('#item').value=t.dataset.item;
+    const last=S.records.filter(r=>r.item===t.dataset.item).sort((a,b)=>b.ts-a.ts)[0];if(last)$('#amt').value=last.amount}
+  else if(t.dataset.del){change(()=>S.records=S.records.filter(r=>r.id!==t.dataset.del),'已刪除一筆')}
+  else if(t.id==='ren'){const p=S.people.find(x=>x.id===view.pid);
+    ask('改名','',p.name,v=>{if(v)change(()=>p.name=v)})}
+  else if(t.id==='delp'){const p=S.people.find(x=>x.id===view.pid);
+    ask('刪除 '+p.name+'？','會一併刪除他所有紀錄（可按「復原」救回）',null,()=>{
+      change(()=>{S.people=S.people.filter(x=>x.id!==p.id);S.records=S.records.filter(r=>r.pid!==p.id)},'已刪除 '+p.name);view.pid=null;render()})}
+});
+
+function decide(){
+  if(mode==='setup'||mode==='error'||mode==='loading')return;
+  // 規則由 Firestore 把關；這裡只決定要不要顯示編輯按鈕
+  mode=me&&(!exists||owner===me.uid)?'edit':'view';
+  render();
+}
+
+if(!firebaseConfig.apiKey){mode='setup';render()}
+else{
+  render();
+  const app=initializeApp(firebaseConfig);
+  ref=doc(getFirestore(app),'ledgers','main');
+  const timer=setTimeout(()=>{if(mode==='loading'){mode='error';render()}},10000);
+  onSnapshot(ref,s=>{
+    clearTimeout(timer);
+    exists=s.exists();
+    const d=exists?s.data():null;
+    owner=d&&d.owner||null;
+    if(!s.metadata.hasPendingWrites&&!saving&&!pending){
+      let v=null;try{v=d&&JSON.parse(d.json)}catch(e){}
+      const a=document.activeElement;
+      if(valid(v)&&!(canEdit()&&a&&a.tagName==='INPUT'&&a.value))S=v;
+    }
+    if(mode==='loading')mode='view';
+    decide();
+  },()=>{clearTimeout(timer);mode='error';render()});
+  onAuthStateChanged(getAuth(app),u=>{me=u;decide()});
+}
+</script>
+</body>
+</html>
