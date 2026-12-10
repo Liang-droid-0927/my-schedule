@@ -66,6 +66,9 @@ li button{min-height:36px;padding:0 10px;font-size:14px}
 .note{font-size:13px;color:var(--mute);margin-top:28px}
 .dlg{position:fixed;inset:0;background:#0007;display:none;place-items:center;padding:16px;z-index:8}
 .dlg>div{background:var(--card);border-radius:18px;padding:18px;width:min(420px,100%);display:grid;gap:12px}
+.banner{background:var(--soft);border-radius:14px;padding:10px 14px;margin:0 0 16px;font-size:14px}
+.hd{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.hd button{min-height:40px;font-size:14px;white-space:nowrap}
 @media(prefers-reduced-motion:no-preference){.big,.bal{transition:color .3s}}
 </style>
 </head>
@@ -81,23 +84,27 @@ const money=n=>(n<0?'-$':'$')+Math.abs(n).toLocaleString();
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fmtDate=s=>{const[y,m,d]=s.split('-');return `${+m}月${+d}日`};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const LS='bento-ledger-v1';
-let S={people:[],records:[]},view={pid:null,tab:'meal'},prev=null,docRef=null,saving=false,pending=false;
-
-function load(){try{const j=localStorage.getItem(LS);if(j)S=JSON.parse(j)}catch(e){}}
+const LS='bento-ledger-v1',LINK='https://claude.ai/artifact/MNVc3D3RK4Y6aV7Q5AE13C';
+// mode: loading | edit (owner, cloud) | view (co-viewer, read-only) | local (no cloud, this device) | signin
+let S={people:[],records:[]},view={pid:null,tab:'meal'},prev=null,ref=null,saving=false,pending=false,mode='loading';
+const canEdit=()=>mode==='edit'||mode==='local';
+const valid=v=>v&&Array.isArray(v.people)&&Array.isArray(v.records);
+function localData(){try{const j=localStorage.getItem(LS);if(j){const v=JSON.parse(j);if(valid(v))return v}}catch(e){}return null}
+function fromDoc(d){try{if(d&&typeof d.json==='string'){const v=JSON.parse(d.json);if(valid(v))return v}}catch(e){}return null}
 function persist(){
+  if(!canEdit())return;
   try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
-  if(!docRef)return;
+  if(!ref||mode!=='edit')return;
   if(saving){pending=true;return}
   saving=true;
-  docRef.set({json:JSON.stringify(S),at:Date.now()}).catch(()=>{}).finally(()=>{saving=false;if(pending){pending=false;persist()}});
+  ref.set({json:JSON.stringify(S),at:Date.now()}).catch(()=>toast('雲端儲存失敗，請稍後再試',false)).finally(()=>{saving=false;if(pending){pending=false;persist()}});
 }
-function change(fn,msg){prev=JSON.stringify(S);fn();persist();render();if(msg)toast(msg)}
-function toast(m){$('#tmsg').textContent=m;const t=$('#toast');t.style.display='flex';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',5000)}
-$('#undo').onclick=()=>{if(prev){S=JSON.parse(prev);prev=null;persist();render()}$('#toast').style.display='none'};
+function change(fn,msg){if(!canEdit())return;prev=JSON.stringify(S);fn();persist();render();if(msg)toast(msg)}
+function toast(m,undo=true){$('#tmsg').textContent=m;$('#undo').style.display=undo&&canEdit()?'':'none';const t=$('#toast');t.style.display='flex';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',5000)}
+$('#undo').onclick=()=>{if(prev&&canEdit()){S=JSON.parse(prev);prev=null;persist();render()}$('#toast').style.display='none'};
 
-function ask(title,text,val,ok){
-  $('#dtitle').textContent=title;$('#dtext').textContent=text||'';
+function ask(title,text,val,ok,okLabel){
+  $('#dtitle').textContent=title;$('#dtext').textContent=text||'';$('#dok').textContent=okLabel||'確定';
   const i=$('#dinput');i.style.display=val===null?'none':'block';i.value=val||'';
   $('#dlg').style.display='grid';if(val!==null)setTimeout(()=>i.focus(),50);
   $('#dok').onclick=()=>{$('#dlg').style.display='none';ok(i.value.trim())};
@@ -113,7 +120,10 @@ const status=(b,pid)=>b<0?'欠我 '+money(-b):(cls(b,pid)==='low'?'快用完了�
 function home(){
   const bs=S.people.map(p=>bal(p.id));
   const hold=bs.filter(b=>b>0).reduce((a,b)=>a+b,0),owe=bs.filter(b=>b<0).reduce((a,b)=>a-b,0);
-  return `<h1>便當帳本</h1>
+  const ed=canEdit();
+  return `<div class="hd"><h1>便當帳本</h1>${mode==='edit'?'<button id="invite">👥 邀請同事檢視</button>':''}</div>
+  ${mode==='view'?'<div class="banner">👀 唯讀檢視：只有帳本主人能修改，資料會自動更新。</div>':''}
+  ${mode==='local'?'<div class="banner">⚠️ 目前沒連上雲端，資料只存在這台裝置，同事看不到。</div>':''}
   <div class="sum"><div><small>我手上放著（大家預付）</small><b class="pos">${money(hold)}</b></div>
   <div><small>大家欠我</small><b class="${owe?'neg':''}">${money(owe)}</b></div></div>
   <div class="people">${S.people.length?S.people.map((p,i)=>{const b=bs[i],lt=lastTop(p.id),pct=lt&&b>0?Math.min(100,b/lt*100):0;
@@ -121,21 +131,22 @@ function home(){
     <span class="nm">${esc(p.name)}<small class="lbl">${S.records.filter(r=>r.pid===p.id&&r.type==='meal').length} 次便當</small>
     <span class="bar"><i style="width:${pct}%"></i></span></span>
     <span class="bal ${cls(b,p.id)}">${money(b)}<small>${status(b,p.id)}</small></span></button>`}).join('')
-    :'<div class="empty">還沒有同事，先在下面新增一位吧</div>'}</div>
-  <form class="add" id="addp"><input id="pname" placeholder="新增同事名字，例如：誠哥" maxlength="20"><button class="pri">新增</button></form>
-  <p class="note">資料會自動儲存。每張卡顯示該同事目前的餘額：綠色＝還有錢、橘色＝快用完、紅色＝欠你錢。</p>`;
+    :`<div class="empty">${ed?'還沒有同事，先在下面新增一位吧':'帳本裡還沒有資料'}</div>`}</div>
+  ${ed?'<form class="add" id="addp"><input id="pname" placeholder="新增同事名字，例如：誠哥" maxlength="20"><button class="pri">新增</button></form>':''}
+  <p class="note">${mode==='edit'?'資料自動存到雲端。按「邀請同事檢視」把連結傳給同事，他們只能看、不能改。':ed?'資料會自動儲存。':''}每張卡顯示該同事目前的餘額：綠色＝還有錢、橘色＝快用完、紅色＝欠錢。</p>
+  ${ed?'<div class="row" style="margin-top:8px"><button class="ghost" id="exp">匯出資料（搬到網頁版用）</button></div>':''}`;
 }
 
 function person(){
   const p=S.people.find(x=>x.id===view.pid);if(!p){view.pid=null;return home()}
   const b=bal(p.id),rs=S.records.filter(r=>r.pid===p.id).sort((a,c)=>c.date.localeCompare(a.date)||c.ts-a.ts);
   const items=[...new Set(S.records.filter(r=>r.type==='meal').sort((a,c)=>c.ts-a.ts).map(r=>r.item))].slice(0,6);
-  const meal=view.tab==='meal';
+  const meal=view.tab==='meal',ed=canEdit();
   return `<div class="top"><button class="ghost" id="back">‹ 返回</button><span style="flex:1"></span>
-  <button class="ghost" id="ren">改名</button><button class="ghost" id="delp">刪除</button></div>
+  ${ed?'<button class="ghost" id="ren">改名</button><button class="ghost" id="delp">刪除</button>':''}</div>
   <h1>${esc(p.name)}</h1>
   <div class="lbl">${status(b,p.id)}</div><div class="big ${cls(b,p.id)}">${money(b)}</div>
-  <div class="panel"><div class="tabs"><button data-tab="meal" class="${meal?'on':''}">扣便當</button><button data-tab="topup" class="${meal?'':'on'}">收錢加值</button></div>
+  ${ed?`<div class="panel"><div class="tabs"><button data-tab="meal" class="${meal?'on':''}">扣便當</button><button data-tab="topup" class="${meal?'':'on'}">收錢加值</button></div>
   <form class="form" id="rec" style="margin-top:12px">
    ${meal?`<label class="lbl" for="item">今天吃什麼</label><input id="item" placeholder="例如：雞腿便當" maxlength="40" list="il">
    <datalist id="il">${items.map(i=>`<option value="${esc(i)}">`).join('')}</datalist>
@@ -145,15 +156,17 @@ function person(){
    <div><label class="lbl" for="dt">日期</label><input id="dt" type="date" value="${today()}" required></div></div>
    <div class="chips">${(meal?[110,115,120,125,130]:[1000,2000,3000]).map(a=>`<button type="button" data-amt="${a}">$${a}</button>`).join('')}</div>
    <button class="${meal?'pri':'grn'}" style="min-height:52px">${meal?'扣款':'加值'}</button>
-  </form></div>
+  </form></div>`:'<div style="height:16px"></div>'}
   <h2>紀錄</h2>
   <ul>${rs.length?rs.map(r=>`<li><span class="t">${esc(r.item||(r.type==='topup'?'加值':'便當'))}<small>${fmtDate(r.date)}　${r.date.slice(0,4)}</small></span>
    <span class="a ${r.type==='topup'?'pos':''}">${r.type==='topup'?'+':'-'}$${r.amount.toLocaleString()}</span>
-   <button class="ghost" data-del="${r.id}" aria-label="刪除這筆">✕</button></li>`).join('')
+   ${ed?`<button class="ghost" data-del="${r.id}" aria-label="刪除這筆">✕</button>`:''}</li>`).join('')
    :'<li class="empty" style="display:block">還沒有紀錄</li>'}</ul>`;
 }
 
 function render(){
+  if(mode==='loading'){$('#app').innerHTML='<h1>便當帳本</h1><p class="lbl">載入中…</p>';return}
+  if(mode==='signin'){$('#app').innerHTML='<h1>便當帳本</h1><div class="banner">請先登入 Claude 帳號再開這個連結，就能看到帳本。</div>';return}
   $('#app').innerHTML=view.pid?person():home();
 }
 
@@ -170,6 +183,16 @@ document.addEventListener('click',e=>{
   const t=e.target.closest('button,[data-open]');if(!t)return;
   if(t.dataset.open){view={pid:t.dataset.open,tab:'meal'};render();scrollTo(0,0)}
   else if(t.id==='back'){view.pid=null;render()}
+  else if(t.id==='exp'){
+    const j=JSON.stringify(S);
+    const fb=()=>ask('匯出資料','自動複製失敗，請長按下面全選複製。',j,()=>{},'關閉');
+    if(navigator.clipboard)navigator.clipboard.writeText(j).then(()=>toast('已複製，到網頁版按「匯入舊資料」貼上',false),fb);else fb();
+  }
+  else if(t.id==='invite'){
+    ask('邀請同事檢視','把這個連結用 LINE 傳給同事。他們登入 Claude 後就能看帳，但不能修改。',LINK,()=>{
+      const share=()=>navigator.share?navigator.share({title:'便當帳本',url:LINK}).catch(()=>{}):toast('請長按連結手動複製',false);
+      if(navigator.clipboard)navigator.clipboard.writeText(LINK).then(()=>toast('已複製連結，貼給同事就好',false),share);else share();
+    },'複製連結')}
   else if(t.dataset.tab){view.tab=t.dataset.tab;render()}
   else if(t.dataset.amt){$('#amt').value=t.dataset.amt}
   else if(t.dataset.item){$('#item').value=t.dataset.item;
@@ -182,19 +205,36 @@ document.addEventListener('click',e=>{
       change(()=>{S.people=S.people.filter(x=>x.id!==p.id);S.records=S.records.filter(r=>r.pid!==p.id)},'已刪除 '+p.name);view.pid=null;render()})}
 });
 
-load();render();
+render();
+function goLocal(){if(mode!=='loading')return;const l=localData();if(l){S=l;mode='local'}else mode='signin';render()}
+const timer=setTimeout(goLocal,10000);
 (async()=>{
   try{
-    const c=window.claude;if(!c||!c.use)return;
+    const c=window.claude;if(!c||!c.use){clearTimeout(timer);return goLocal()}
     const [db,user]=await Promise.all([c.use('db'),c.use('user')]);
-    if(!db||!user)return;
-    const id=await user.id();if(!id)return;
-    docRef=db.collection('data/users/'+id).doc('ledger');
-    const snap=await docRef.get();
-    const d=snap&&(snap.data?snap.data():snap);
-    if(d&&d.json){S=JSON.parse(d.json);try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}render()}
-    else if(S.people.length)persist();
-  }catch(e){docRef=null}
+    if(!db){clearTimeout(timer);return goLocal()}
+    const owner=user?((await user.isOwner())??false):false;
+    ref=db.doc('ledger/main');
+    const snap=await ref.get();
+    const shared=snap.exists?fromDoc(snap.data()):null;
+    clearTimeout(timer);
+    if(shared)S=shared;
+    mode=owner?'edit':'view';
+    if(owner&&!shared){
+      // 第一次：把舊的私人雲端資料或這台裝置的資料搬到共用帳本
+      let src=null;
+      try{const id=await user.id();if(id){const p=await db.doc('data/users/'+id+'/ledger').get();if(p.exists)src=fromDoc(p.data())}}catch(e){}
+      if(!src||!src.people.length)src=localData()||src;
+      if(src&&src.people.length){S=src;persist();toast('已把舊資料搬到雲端，同事也看得到了',false)}
+    }else if(owner){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+    render();
+    ref.onSnapshot(s=>{
+      if(saving||pending||(s.metadata&&s.metadata.hasPendingWrites)||!s.exists)return;
+      const v=fromDoc(s.data());if(!v||JSON.stringify(v)===JSON.stringify(S))return;
+      if(mode==='edit'){const a=document.activeElement;if(a&&a.tagName==='INPUT'&&a.value)return}
+      S=v;if(mode==='edit'){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}render();
+    },()=>{});
+  }catch(e){clearTimeout(timer);ref=null;goLocal()}
 })();
 }
 </script>
